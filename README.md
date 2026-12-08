@@ -170,6 +170,8 @@ If a resource type comes back empty, or a `terraform plan -generate-config-out` 
 | `-compact-exclude` | `JAMFORMER_COMPACT_EXCLUDE` | Space-separated resource types to exclude from compaction | |
 | `-split-by-category` | `JAMFORMER_SPLIT_BY_CATEGORY` | Split categorised resource types into per-category output files | `false` |
 | `-skip-secret-scan` | `JAMFORMER_SKIP_SECRET_SCAN` | Skip secret scanning of generated output (`-help secrets`) | `false` |
+| `-query-diagnostics` | `JAMFORMER_QUERY_DIAGNOSTICS` | Write `terraform query` warnings, errors and info as NDJSON to this path, with no resource payloads. Jamf Platform and Jamf Protect only. Written even if the query fails | _(off)_ |
+| `-query-events` | `JAMFORMER_QUERY_EVENTS` | Write the raw `terraform query -json` stream to this path. **Contains full resource bodies, possibly secrets**; file is mode `0600` and is not secret-scanned unless inside the output directory. Jamf Platform and Jamf Protect only | _(off)_ |
 | `-multi-env` | `JAMFORMER_MULTI_ENV` | Space-separated environment names for multi-env export (`-help multi-env`) | |
 | `-source-env` | `JAMFORMER_SOURCE_ENV` | Source-of-truth environment (default: first in list) | |
 | `-list-resources` | | List valid resource filter names and exit | |

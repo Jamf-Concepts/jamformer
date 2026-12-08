@@ -520,6 +520,8 @@ func main() {
 	compactExcludeFlag := flag.String("compact-exclude", "", "Space-separated list of resource types to exclude from compaction [env: JAMFORMER_COMPACT_EXCLUDE]")
 	splitByCategory := flag.Bool("split-by-category", false, "Split categorised resource types into per-category output files [env: JAMFORMER_SPLIT_BY_CATEGORY]")
 	skipSecretScan := flag.Bool("skip-secret-scan", false, "Skip secret scanning of generated output (see -help secrets) [env: JAMFORMER_SKIP_SECRET_SCAN]")
+	queryDiagnostics := flag.String("query-diagnostics", "", "Write terraform query diagnostics (warnings, errors, info; no resource payloads) as NDJSON to this path [env: JAMFORMER_QUERY_DIAGNOSTICS]")
+	queryEvents := flag.String("query-events", "", "Write the raw terraform query event stream to this path; may contain secrets, file is mode 0600 [env: JAMFORMER_QUERY_EVENTS]")
 	skipUpdateCheck := flag.Bool("skip-update-check", false, "Skip the check for a newer jamformer release [env: JAMFORMER_SKIP_UPDATE_CHECK]")
 	parallelismFlag := flag.Int("parallelism", 1, "Number of concurrent Terraform provider reads during config generation [env: JAMFORMER_PARALLELISM]")
 	multiEnvFlag := flag.String("multi-env", "", "Multi-env export with module + branch structure (see -help multi-env) [env: JAMFORMER_MULTI_ENV]")
@@ -609,6 +611,12 @@ func main() {
 	}
 	if !*skipSecretScan && os.Getenv("JAMFORMER_SKIP_SECRET_SCAN") == "true" {
 		*skipSecretScan = true
+	}
+	if *queryDiagnostics == "" {
+		*queryDiagnostics = os.Getenv("JAMFORMER_QUERY_DIAGNOSTICS")
+	}
+	if *queryEvents == "" {
+		*queryEvents = os.Getenv("JAMFORMER_QUERY_EVENTS")
 	}
 	if !*splitByCategory && os.Getenv("JAMFORMER_SPLIT_BY_CATEGORY") == "true" {
 		*splitByCategory = true
@@ -965,6 +973,8 @@ func main() {
 	terraform.Quiet = quiet
 	terraform.AllowDevOverrides = *allowDevOverrides
 	terraform.Parallelism = *parallelismFlag
+	terraform.QueryDiagnosticsPath = absPathOrEmpty(*queryDiagnostics)
+	terraform.QueryEventsPath = absPathOrEmpty(*queryEvents)
 	var tfPath string
 	if *terraformPath != "" {
 		tfPath = *terraformPath
@@ -1764,4 +1774,16 @@ func resolveProMultiEnvCredentials(envNames []string, interactive bool) ([]multi
 		configs = append(configs, env)
 	}
 	return configs, nil
+}
+
+// absPathOrEmpty resolves a user-supplied output path against the working
+// directory now, so a later chdir cannot move it. Empty stays empty (disabled).
+func absPathOrEmpty(p string) string {
+	if p == "" {
+		return ""
+	}
+	if abs, err := filepath.Abs(p); err == nil {
+		return abs
+	}
+	return p
 }

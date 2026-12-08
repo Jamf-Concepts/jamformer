@@ -43,6 +43,7 @@ func (platformProvider) DiscoverAndGenerate(env EnvConfig, opts *Options) (*PerE
 		Quiet:                opts.Quiet,
 		Verbose:              opts.Verbose,
 		StatusFunc:           opts.StatusFunc,
+		EventsLabel:          env.Name,
 	})
 	if err != nil {
 		_ = os.RemoveAll(tempDir)
