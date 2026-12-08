@@ -403,6 +403,11 @@ func printResourceList(provider string) {
 	showProtect := provider == "" || provider == "jamfprotect"
 	showPlatform := provider == "" || provider == "jamfplatform"
 
+	if provider == "jsc" {
+		fmt.Fprintln(os.Stderr, "The JSC provider is no longer supported (the JSC Terraform provider has been sunset). Valid providers: jamfplatform, jamfprotect, jamfpro")
+		os.Exit(1)
+	}
+
 	if !showPro && !showProtect && !showPlatform {
 		fmt.Fprintf(os.Stderr, "Unknown provider %q. Valid providers: jamfplatform, jamfprotect, jamfpro\n", provider)
 		os.Exit(1)
