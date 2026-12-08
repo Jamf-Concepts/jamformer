@@ -30,7 +30,6 @@ A CLI tool that converts a Jamf instance into a structured Terraform project. It
 |---|---|---|---|
 | [jamfplatform](https://github.com/jamf/terraform-provider-jamfplatform) **(default)** | `-provider jamfplatform` | OAuth2 only | `terraform query` (Terraform 1.14+) |
 | [jamfprotect](https://github.com/Jamf-Concepts/terraform-provider-jamfprotect) | `-provider jamfprotect` | OAuth2 only | `terraform query` (Terraform 1.14+) |
-| [jsc](https://github.com/Jamf-Concepts/terraform-provider-jsctfprovider) | `-provider jsc` | Local account or Jamf ID | Terraform data sources |
 | [jamfpro](https://github.com/deploymenttheory/terraform-provider-jamfpro) — community provider by Deployment Theory | `-provider jamfpro` | Basic auth or OAuth2 | Jamf Pro API via SDK |
 
 `jamfplatform` federates the full Jamf Pro resource surface (`jamfplatform_pro_*`) alongside native Platform Services resources (blueprints, compliance benchmarks, device groups), Jamf Security Cloud (`jamfplatform_security_cloud_*`), Jamf AI Governance (`jamfplatform_ai_governance_*`) and Jamf Account single sign-on (`jamfplatform_account_*`) — and is the default. `jamfpro` is the community-maintained provider by Deployment Theory and remains fully supported.
@@ -60,7 +59,6 @@ This is always the authoritative, current list — it's generated from the same 
 - **Jamf Platform:** An API integration (OAuth2) registered in Jamf Account, with read permissions for what you intend to export. Its **scope** decides what it can reach — see [API integration scope](#api-integration-scope). Requires Terraform 1.14+.
 - **Jamf Protect:** An API client (OAuth2) with appropriate privileges. Requires Terraform 1.14+.
 - **Jamf Pro:** A user account with read/auditor access, or an API integration with appropriate privileges.
-- **JSC:** A local account or Jamf ID with access to Jamf Security Cloud (radar.wandera.com). SSO/SAML accounts are not supported.
 
 The latest stable Terraform is automatically downloaded on each run (the cached copy is the offline fallback) if not already installed (cached in a temp directory). Use `-terraform-path` to override with a pre-installed binary.
 
@@ -114,7 +112,7 @@ Credentials are set via environment variables (`JAMF_CLIENT_ID`, `JAMF_CLIENT_SE
 
 ### Other providers
 
-Swap `-provider` to target Jamf Pro, Jamf Protect, or JSC instead — see [Supported Providers](#supported-providers) for auth requirements per provider.
+Swap `-provider` to target Jamf Pro or Jamf Protect instead — see [Supported Providers](#supported-providers) for auth requirements per provider.
 
 ```bash
 # Jamf Pro (basic auth; shorthand URLs expand to <name>.jamfcloud.com)
@@ -126,11 +124,6 @@ export JAMF_PASSWORD='yourpassword'
 export JAMF_CLIENT_ID='your-client-id'
 export JAMF_CLIENT_SECRET='your-client-secret'
 ./jamformer -provider jamfprotect -url your-tenant
-
-# JSC (basic auth or Jamf ID only)
-export JAMF_USERNAME=your@email.com
-export JAMF_PASSWORD='yourpassword'
-./jamformer -provider jsc
 ```
 
 ## Credentials & Permissions
@@ -144,15 +137,14 @@ Credentials are sourced from environment variables or interactive prompts only (
 | `JAMF_ENVIRONMENT_ID` | Jamf Platform environment ID — the preferred scope (Jamf Platform only) |
 | `JAMF_TENANT_ID` | Jamf Platform tenant ID — the legacy scope (Jamf Platform only) |
 | `JAMF_ORGANIZATION_ID` | Set to select organization scope explicitly; never sent (Jamf Platform only) |
-| `JAMF_USERNAME` | Jamf Pro / JSC username (basic auth) |
-| `JAMF_PASSWORD` | Jamf Pro / JSC password (basic auth) |
+| `JAMF_USERNAME` | Jamf Pro username (basic auth) |
+| `JAMF_PASSWORD` | Jamf Pro password (basic auth) |
 
 jamformer needs **Read** on every object type it is asked to discover — it performs no writes.
 
 - **Jamf Platform:** register an API integration in Jamf Account's **Platform API integrations** UI and grant the read permissions for what you intend to export. Permissions are organised by capability and action (`device-groups:read`, `policies:read`, …). Every export writes a **`PERMISSIONS.md`** into its output directory listing the exact capability set it required, per resource type, with the endpoint each requirement came from — so the next run, or a CI job, can be given precisely those permissions rather than over-granted. It is generated from the Jamf Platform Go SDK's own privilege registries, so it tracks the API rather than a hand-maintained table.
 - **Jamf Protect:** create an OAuth2 API client with read access to every object type you intend to discover. Refer to the Jamf Protect admin documentation for current role names.
 - **Jamf Pro:** the built-in `Auditor` user role (basic auth) or an `Auditor` privilege set (OAuth2) is the easiest setup and covers everything jamformer supports. For minimum privilege, grant `Read` on each object type you intend to discover — privilege names in the Jamf Pro role editor generally map 1:1 to the `-list-resources` output.
-- **JSC:** a local account or Jamf ID with read access to every object type you intend to discover.
 
 If a resource type comes back empty, or a `terraform plan -generate-config-out` step reports "provider couldn't read resource," it's almost always a missing read privilege — see [Troubleshooting](#troubleshooting).
 
@@ -160,7 +152,7 @@ If a resource type comes back empty, or a `terraform plan -generate-config-out` 
 
 | Flag | Env Var | Description | Default |
 |---|---|---|---|
-| `-provider` | `JAMFORMER_PROVIDER` | Provider: `jamfplatform`, `jamfprotect`, `jsc`, or `jamfpro` | `jamfplatform` |
+| `-provider` | `JAMFORMER_PROVIDER` | Provider: `jamfplatform`, `jamfprotect`, or `jamfpro` | `jamfplatform` |
 | `-url` | `JAMF_URL` | Jamf instance URL | |
 | `-include-resources` | `JAMFORMER_RESOURCES` | Space-separated resource types to include (`-help filtering`) | all |
 | `-exclude-resources` | `JAMFORMER_EXCLUDE` | Space-separated resource types to exclude (`-help filtering`) | |
@@ -215,7 +207,7 @@ rm *_import.tf     # Remove import blocks (no longer needed)
 
 `-multi-env "staging prod"` generates a Terraform project structured for a long-lived branch workflow: a shared module plus a per-environment root directory, designed for git branching strategies where each branch represents an environment. A single environment name is also accepted, producing the same module/environment scaffold for one instance.
 
-Supported providers: **jamfplatform** (default) and **jamfpro**. Protect and JSC are not supported in multi-env mode. Credentials use an environment-name suffix (e.g. `JAMF_URL_PROD`, `JAMF_CLIENT_ID_PROD`); see `./jamformer -help multi-env` for the full credential and output-structure reference, and the [guide](https://concepts.jamf.com/en/guides/infrastructure-as-code/adopting-terraform-for-jamf-with-jamformer/) for a walkthrough of the branch promotion workflow.
+Supported providers: **jamfplatform** (default) and **jamfpro**. Protect is not supported in multi-env mode. Credentials use an environment-name suffix (e.g. `JAMF_URL_PROD`, `JAMF_CLIENT_ID_PROD`); see `./jamformer -help multi-env` for the full credential and output-structure reference, and the [guide](https://concepts.jamf.com/en/guides/infrastructure-as-code/adopting-terraform-for-jamf-with-jamformer/) for a walkthrough of the branch promotion workflow.
 
 ## Validation Auto-Fix
 
@@ -252,7 +244,7 @@ jamformer does not write persistent log files. All output goes to stdout/stderr.
 Verified at startup before any terraform step runs, so this fails fast.
 
 - Confirm the right environment variables are set for the auth method you intend to use. Basic auth needs `JAMF_USERNAME` and `JAMF_PASSWORD`. OAuth2 needs `JAMF_CLIENT_ID` and `JAMF_CLIENT_SECRET`. Setting credentials for both at once is rejected.
-- Jamf Platform and Jamf Protect accept OAuth2 only; JSC accepts basic auth only.
+- Jamf Platform and Jamf Protect accept OAuth2 only.
 - Jamf Platform: `403 OWNERSHIP_FORBIDDEN` means the scope ID does not match how the integration was registered — an environment ID supplied for a tenant-scoped integration, or the reverse — even when both IDs belong to the same customer. `403 BAD_PERMISSIONS` means a missing read permission; the generated `PERMISSIONS.md` lists what the export needs. Authentication failing outright usually means pre-GA credentials, which are revoked (see [API integration scope](#api-integration-scope)).
 - For OAuth2, the integration must have an active privilege set / role. A client with no privileges will authenticate successfully but fail on the first real call.
 - If the URL is wrong (typo, missing region, or mismatched Protect tenant), you will usually see a network or TLS error rather than an auth error.
@@ -288,6 +280,5 @@ Platform and Protect use `terraform query`, which requires Terraform 1.14+. jamf
 - **Icons are not downloaded locally** — Referenced via CDN URL with `lifecycle { ignore_changes }` to prevent destroy/create on first apply, across all providers that support icons.
 - **Package downloads are best-effort** — Jamf Platform downloads only packages resident in the Jamf Cloud Distribution Service (JCDS); catalog packages whose bytes live elsewhere stay as metadata + server-supplied hashes. Jamf Pro downloads from the Cloud Distribution Point by default. Use `-skip-package-downloads` to skip in both cases.
 - **Terraform 1.14+ required for Platform and Protect** — both use `terraform query` for discovery.
-- **JSC auth** — requires a local account or Jamf ID; SSO/SAML is not supported.
 
 For the many Jamf Platform–specific synthesis and reference-resolution behaviors (icons, Jamf Connect, branding images, blueprint conditions, smart-group criteria, compliance-benchmark artifact stripping, and more), see the [guide](https://concepts.jamf.com/en/guides/infrastructure-as-code/adopting-terraform-for-jamf-with-jamformer/) or the code comments in `platform/`.

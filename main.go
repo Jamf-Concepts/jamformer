@@ -20,7 +20,6 @@ import (
 	"golang.org/x/term"
 
 	"github.com/Jamf-Concepts/jamformer/compact"
-	"github.com/Jamf-Concepts/jamformer/jsc"
 	"github.com/Jamf-Concepts/jamformer/multienv"
 	"github.com/Jamf-Concepts/jamformer/platform"
 	platformclient "github.com/Jamf-Concepts/jamformer/platform/client"
@@ -403,10 +402,9 @@ func printResourceList(provider string) {
 	showPro := provider == "" || provider == "jamfpro"
 	showProtect := provider == "" || provider == "jamfprotect"
 	showPlatform := provider == "" || provider == "jamfplatform"
-	showJSC := provider == "" || provider == "jsc"
 
-	if !showPro && !showProtect && !showPlatform && !showJSC {
-		fmt.Fprintf(os.Stderr, "Unknown provider %q. Valid providers: jamfplatform, jamfprotect, jsc, jamfpro\n", provider)
+	if !showPro && !showProtect && !showPlatform {
+		fmt.Fprintf(os.Stderr, "Unknown provider %q. Valid providers: jamfplatform, jamfprotect, jamfpro\n", provider)
 		os.Exit(1)
 	}
 
@@ -442,7 +440,7 @@ func printResourceList(provider string) {
 		fmt.Println("  Scope is chosen when an API integration is created in Jamf Account and cannot be")
 		fmt.Println("  changed afterwards. Read permissions are the capability names the permission")
 		fmt.Println("  picker uses; every export also writes a PERMISSIONS.md listing what it required.")
-		if showProtect || showJSC || showPro {
+		if showProtect || showPro {
 			fmt.Println()
 		}
 	}
@@ -450,19 +448,6 @@ func printResourceList(provider string) {
 		fmt.Println("Jamf Protect (jamfprotect):")
 		sorted := slices.Clone(protect.Resources)
 		slices.SortFunc(sorted, func(a, b protect.ResourceDef) int {
-			return strings.Compare(a.FilterKey, b.FilterKey)
-		})
-		for _, r := range sorted {
-			fmt.Printf("  %-50s %s\n", r.FilterKey, r.TFType)
-		}
-		if showJSC || showPro {
-			fmt.Println()
-		}
-	}
-	if showJSC {
-		fmt.Println("JSC - Jamf Security Cloud (jsc):")
-		sorted := slices.Clone(jsc.Resources)
-		slices.SortFunc(sorted, func(a, b jsc.ResourceDef) int {
 			return strings.Compare(a.FilterKey, b.FilterKey)
 		})
 		for _, r := range sorted {
@@ -522,7 +507,7 @@ func main() {
 	excludeFlag := flag.String("exclude-resources", "", "Space-separated list of resource types to exclude (see -help filtering) [env: JAMFORMER_EXCLUDE]")
 	skipReferences := flag.Bool("skip-references", false, "Skip cross-resource reference resolution (leave raw ID values) [env: JAMFORMER_SKIP_REFERENCES]")
 	skipImportBlocks := flag.Bool("skip-import-blocks", false, "Exclude import blocks from output (for applying to a new instance) [env: JAMFORMER_SKIP_IMPORT_BLOCKS]")
-	providerFlag := flag.String("provider", "", "Terraform provider: jamfplatform (default), jamfprotect, jsc, or jamfpro [env: JAMFORMER_PROVIDER]")
+	providerFlag := flag.String("provider", "", "Terraform provider: jamfplatform (default), jamfprotect, or jamfpro [env: JAMFORMER_PROVIDER]")
 	providerVersionFlag := flag.String("provider-version", "", "Pin a specific provider version (see -help provider-version) [env: JAMFORMER_PROVIDER_VERSION]")
 	allowDevOverrides := flag.Bool("allow-dev-overrides", false, "Allow Terraform provider dev_overrides from CLI config (see -help dev-overrides) [env: JAMFORMER_ALLOW_DEV_OVERRIDES]")
 	compactMode := flag.Bool("compact", false, "Consolidate simple resource types into for_each patterns (see -help compact) [env: JAMFORMER_COMPACT]")
@@ -647,8 +632,11 @@ func main() {
 	}
 
 	// Validate provider flag if explicitly set
-	if *providerFlag != "" && *providerFlag != "jamfpro" && *providerFlag != "jamfprotect" && *providerFlag != "jamfplatform" && *providerFlag != "jsc" {
-		log.Fatalf("Invalid provider %q. Valid options: jamfplatform, jamfprotect, jsc, jamfpro", *providerFlag)
+	if *providerFlag == "jsc" {
+		log.Fatal("The JSC provider is no longer supported (the JSC Terraform provider has been sunset). Valid options: jamfplatform, jamfprotect, jamfpro")
+	}
+	if *providerFlag != "" && *providerFlag != "jamfpro" && *providerFlag != "jamfprotect" && *providerFlag != "jamfplatform" {
+		log.Fatalf("Invalid provider %q. Valid options: jamfplatform, jamfprotect, jamfpro", *providerFlag)
 	}
 
 	// Parse and validate multi-env flag
@@ -670,7 +658,7 @@ func main() {
 			seen[name] = true
 		}
 		// Multi-env supports the jamfplatform and jamfpro providers (those with a
-		// discovery/generate split). Protect and JSC are not supported. An unset
+		// discovery/generate split). Protect is not supported. An unset
 		// provider follows the global default (jamfplatform).
 		switch *providerFlag {
 		case "":
@@ -701,16 +689,13 @@ func main() {
 			reader := bufio.NewReader(os.Stdin)
 			fmt.Printf("  %s[L]%s Jamf Platform %s(default)%s\n", uCyan, uReset, uDim, uReset)
 			fmt.Printf("  %s[T]%s Jamf Protect\n", uPurple, uReset)
-			fmt.Printf("  %s[S]%s JSC (Jamf Security Cloud)\n", uYellow, uReset)
 			fmt.Printf("  %s[P]%s Jamf Pro %s(community provider by Deployment Theory)%s\n", uBlue, uReset, uDim, uReset)
 			fmt.Println()
-			choice := promptLine(reader, fmt.Sprintf("%sChoose provider%s %s(L/t/s/p)%s: ", uBold, uReset, uDim, uReset))
+			choice := promptLine(reader, fmt.Sprintf("%sChoose provider%s %s(L/t/p)%s: ", uBold, uReset, uDim, uReset))
 			choice = strings.ToLower(strings.TrimSpace(choice))
 			switch choice {
 			case "t":
 				*providerFlag = "jamfprotect"
-			case "s":
-				*providerFlag = "jsc"
 			case "p":
 				*providerFlag = "jamfpro"
 			default:
@@ -723,7 +708,6 @@ func main() {
 
 	isProtect := *providerFlag == "jamfprotect"
 	isPlatform := *providerFlag == "jamfplatform"
-	isJSC := *providerFlag == "jsc"
 
 	// Now that the provider is settled, accept the Jamf Platform provider's own
 	// JAMFPLATFORM_* variables as fallbacks. This has to land before the auth
@@ -742,8 +726,6 @@ func main() {
 		nameMap = protect.ValidFilterNames()
 	} else if isPlatform {
 		nameMap = platform.ValidFilterNames()
-	} else if isJSC {
-		nameMap = jsc.ValidFilterNames()
 	}
 
 	// Parse selected resource types
@@ -771,9 +753,6 @@ func main() {
 	if isMultiEnv {
 		authMethod = "multienv" // placeholder to skip single-env credential flow
 	} else if *clientID != "" || *clientSecret != "" {
-		if isJSC {
-			log.Fatal("JSC requires username and password authentication (JAMF_USERNAME and JAMF_PASSWORD)")
-		}
 		authMethod = "oauth2"
 	}
 	if *username != "" || *password != "" {
@@ -810,8 +789,6 @@ func main() {
 			if authMethod == "" {
 				if isProtect || isPlatform {
 					missing = append(missing, "JAMF_CLIENT_ID + JAMF_CLIENT_SECRET")
-				} else if isJSC {
-					missing = append(missing, "JAMF_USERNAME + JAMF_PASSWORD")
 				} else {
 					missing = append(missing, "JAMF_USERNAME + JAMF_PASSWORD (or JAMF_CLIENT_ID + JAMF_CLIENT_SECRET)")
 				}
@@ -831,15 +808,10 @@ func main() {
 				*url = promptLine(reader, fmt.Sprintf("Jamf Platform API gateway host %s(e.g. https://us.api.jamfcloud.com, or eu. / apac.)%s: ", uDim, uReset))
 			case isProtect:
 				*url = promptLine(reader, fmt.Sprintf("Jamf Protect URL %s(e.g. your-tenant.protect.jamfcloud.com)%s: ", uDim, uReset))
-			case isJSC:
-				*url = promptLine(reader, fmt.Sprintf("JSC URL %s(default: radar.wandera.com)%s: ", uDim, uReset))
-				if *url == "" {
-					*url = "radar.wandera.com"
-				}
 			default:
 				*url = promptLine(reader, fmt.Sprintf("Jamf Pro URL %s(e.g. yourinstance.jamfcloud.com)%s: ", uDim, uReset))
 			}
-			if *url == "" && !isJSC {
+			if *url == "" {
 				log.Fatal("URL is required")
 			}
 		}
@@ -886,7 +858,7 @@ func main() {
 	// (skipped in multi-env mode — URLs are normalized per-env in resolveMultiEnvCredentials)
 	if !isMultiEnv {
 		*url = strings.TrimRight(*url, "/")
-		if !isPlatform && !isJSC && !strings.Contains(*url, ".") && !strings.Contains(*url, "://") {
+		if !isPlatform && !strings.Contains(*url, ".") && !strings.Contains(*url, "://") {
 			if isProtect {
 				*url = *url + ".protect.jamfcloud.com"
 			} else {
@@ -952,8 +924,6 @@ func main() {
 			platformclient.Scope{EnvironmentID: platformScope.EnvironmentID(), TenantID: platformScope.TenantID()}); err != nil {
 			log.Fatalf("Authentication failed: %v", err)
 		}
-	} else if isJSC {
-		// JSC auth is verified during terraform init/apply
 	} else {
 		if interactive && !*verbose {
 			fmt.Print("Verifying authentication... ")
@@ -1028,14 +998,6 @@ func main() {
 						selectedResources[rt.FilterKey] = true
 					}
 				}
-			case isJSC:
-				for _, rt := range jsc.Resources {
-					answer := promptLine(reader, fmt.Sprintf("  %s? [y/N]: ", rt.DisplayName))
-					answer = strings.ToLower(strings.TrimSpace(answer))
-					if answer == "y" || answer == "yes" {
-						selectedResources[rt.FilterKey] = true
-					}
-				}
 			default:
 				for _, rt := range pro.Resources {
 					answer := promptLine(reader, fmt.Sprintf("  %s? %s[y/N]%s: ", rt.DisplayName, uDim, uReset))
@@ -1060,7 +1022,7 @@ func main() {
 	if isPlatform {
 		pkgFilterKey = "package"
 	}
-	if !isProtect && !isJSC && interactive && !*skipPackageDownloads && (selectedResources == nil || selectedResources[pkgFilterKey]) {
+	if !isProtect && interactive && !*skipPackageDownloads && (selectedResources == nil || selectedResources[pkgFilterKey]) {
 		reader := bufio.NewReader(os.Stdin)
 		prompt := "Download package files from the Cloud Distribution Point?"
 		if isPlatform {
@@ -1074,8 +1036,8 @@ func main() {
 	}
 
 	// Prompt to split output files by category (Jamf Pro and Jamf Platform —
-	// both have categories; Protect and JSC do not)
-	if !isProtect && !isJSC && interactive && !*splitByCategory {
+	// both have categories; Protect does not)
+	if !isProtect && interactive && !*splitByCategory {
 		reader := bufio.NewReader(os.Stdin)
 		answer := promptLine(reader, fmt.Sprintf("Split output files by category? %s(e.g. policies_production.tf) [y/N]%s: ", uDim, uReset))
 		answer = strings.ToLower(strings.TrimSpace(answer))
@@ -1170,22 +1132,6 @@ func main() {
 			protectOpts.StatusFunc = spin.Update
 		}
 		fixResult, pipelineErr = protect.RunPipeline(protectOpts)
-	} else if isJSC {
-		jscOpts := &jsc.PipelineOptions{
-			OutputDir:         absOutput,
-			URL:               *url,
-			Username:          *username,
-			Password:          *password,
-			SelectedResources: selectedResources,
-			SkipReferences:    *skipReferences,
-			ProviderVersion:   *providerVersionFlag,
-			Quiet:             quiet,
-			Verbose:           *verbose,
-		}
-		if spin != nil {
-			jscOpts.StatusFunc = spin.Update
-		}
-		fixResult, pipelineErr = jsc.RunPipeline(jscOpts)
 	} else {
 		proOpts := &pro.PipelineOptions{
 			OutputDir:            absOutput,
@@ -1388,7 +1334,7 @@ func main() {
 				resNoun := resType
 				for _, prefix := range []string{
 					"jamfplatform_pro_", "jamfplatform_security_cloud_", "jamfplatform_account_",
-					"jamfplatform_", "jamfprotect_", "jamfpro_", "jsc_",
+					"jamfplatform_", "jamfprotect_", "jamfpro_",
 				} {
 					if trimmed, ok := strings.CutPrefix(resNoun, prefix); ok {
 						resNoun = trimmed

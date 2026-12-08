@@ -195,26 +195,6 @@ func Init(workDir string) error {
 	return nil
 }
 
-// Apply runs terraform apply in the given directory. This is used for
-// read-only operations like populating data sources for resource discovery.
-func Apply(workDir string, providerEnv map[string]string) error {
-	tf, err := newTF(workDir, terraformPath)
-	if err != nil {
-		return err
-	}
-
-	env := mergeProviderEnv(providerEnv)
-	if err := tf.SetEnv(env); err != nil {
-		return fmt.Errorf("setting terraform env: %w", err)
-	}
-
-	if err := tf.Apply(Ctx); err != nil {
-		return fmt.Errorf("terraform apply failed: %w", err)
-	}
-
-	return nil
-}
-
 // resourceAddrPattern matches "with <resource_type>.<label>," in terraform error output.
 var resourceAddrPattern = regexp.MustCompile(`with\s+(\S+\.\S+),`)
 

@@ -19,7 +19,6 @@ func TestProviderFor(t *testing.T) {
 		{"jamfpro", "jamfpro", false},
 		{"jamfplatform", "jamfplatform", false},
 		{"jamfprotect", "", true},
-		{"jsc", "", true},
 	}
 	for _, c := range cases {
 		prov, err := providerFor(c.name)
