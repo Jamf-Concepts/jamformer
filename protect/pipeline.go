@@ -85,7 +85,12 @@ func RunPipeline(opts *PipelineOptions) (*postprocess.FixResult, error) {
 	status("discovering")
 	logStep("Discovering and generating configuration...")
 	generatedFile := filepath.Join(opts.OutputDir, "generated.tf")
-	eventsFile := filepath.Join(opts.OutputDir, "query_events.json")
+	// Temp dir, not the output directory: see platform/pipeline.go.
+	eventsFile, err := terraform.NewEventsFile()
+	if err != nil {
+		return nil, fmt.Errorf("creating query events file: %w", err)
+	}
+	defer func() { _ = os.Remove(eventsFile) }()
 	protectEnv := map[string]string{
 		"JAMFPROTECT_URL":           opts.URL,
 		"JAMFPROTECT_CLIENT_ID":     opts.ClientID,

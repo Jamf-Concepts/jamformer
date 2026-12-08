@@ -262,7 +262,14 @@ func RunDiscoveryAndGenerate(opts *PipelineOptions) (*IntermediateResult, error)
 	status("discovering", 0, 0)
 	logStep("Discovering and generating configuration...")
 	generatedFile := filepath.Join(opts.OutputDir, "generated.tf")
-	eventsFile := filepath.Join(opts.OutputDir, "query_events.json")
+	// The event stream goes to the OS temp dir, not the output directory: that
+	// directory is often a synced folder (OneDrive, Dropbox), where a failed
+	// write to this file used to surface only as an unexplained broken pipe.
+	eventsFile, err := terraform.NewEventsFile()
+	if err != nil {
+		return nil, fmt.Errorf("creating query events file: %w", err)
+	}
+	defer func() { _ = os.Remove(eventsFile) }()
 	platformEnv := map[string]string{
 		"JAMFPLATFORM_BASE_URL":      opts.BaseURL,
 		"JAMFPLATFORM_CLIENT_ID":     opts.ClientID,

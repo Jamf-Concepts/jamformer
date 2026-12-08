@@ -320,6 +320,59 @@ func QueryWithEvents(workDir, outputFile, eventsFile string, providerEnv map[str
 	return queryInternal(workDir, outputFile, eventsFile, providerEnv)
 }
 
+// NewEventsFile reserves a path in the OS temp directory for the
+// `terraform query -json` event stream. The stream can carry multi-megabyte
+// lines, and writing it into the output directory made the run depend on that
+// directory's filesystem — a synced folder that rejects or delays a write
+// kills the run. The caller removes the file.
+func NewEventsFile() (string, error) {
+	f, err := os.CreateTemp("", "jamformer-query-events-*.json")
+	if err != nil {
+		return "", err
+	}
+	name := f.Name()
+	if err := f.Close(); err != nil {
+		_ = os.Remove(name)
+		return "", err
+	}
+	return name, nil
+}
+
+// trackedWriter forwards to w and remembers the first error it returned.
+//
+// terraform's output reaches jamformer through a pipe that os/exec drains into
+// the writer handed to cmd.Stdout/Stderr. When that writer fails, the copy
+// stops, nobody reads the pipe, and terraform dies on SIGPIPE — so the only
+// thing the caller sees is "signal: broken pipe", blaming terraform for what
+// was a local write failure. Recording the error lets the failure say so.
+type trackedWriter struct {
+	name string
+	w    io.Writer
+	err  error
+}
+
+func (t *trackedWriter) Write(p []byte) (int, error) {
+	n, err := t.w.Write(p)
+	if err != nil && t.err == nil {
+		t.err = err
+	}
+	return n, err
+}
+
+// annotateWriteErrors appends any recorded writer failure to runErr, so a
+// SIGPIPE from terraform names the destination that stopped accepting output.
+func annotateWriteErrors(runErr error, writers ...*trackedWriter) error {
+	if runErr == nil {
+		return nil
+	}
+	for _, tw := range writers {
+		if tw != nil && tw.err != nil {
+			runErr = fmt.Errorf("%w (writing %s failed: %v)", runErr, tw.name, tw.err)
+		}
+	}
+	return runErr
+}
+
 func queryInternal(workDir, outputFile, eventsFile string, providerEnv map[string]string) error {
 	args := []string{"query", "-no-color", "-generate-config-out=" + outputFile}
 	if eventsFile != "" {
@@ -337,22 +390,25 @@ func queryInternal(workDir, outputFile, eventsFile string, providerEnv map[strin
 	cmd.Env = cmdEnv
 
 	var stderr strings.Builder
-	var eventsOut *os.File
+	var eventsOut io.Writer
+	var eventsTracked, stdoutTracked, stderrTracked *trackedWriter
 	if eventsFile != "" {
 		f, err := os.Create(eventsFile)
 		if err != nil {
 			return fmt.Errorf("creating events file: %w", err)
 		}
 		defer func() { _ = f.Close() }()
-		eventsOut = f
+		eventsTracked = &trackedWriter{name: "events file " + eventsFile, w: f}
+		eventsOut = eventsTracked
 	}
 
 	var stdoutDest io.Writer
 	if Verbose {
+		stdoutTracked = &trackedWriter{name: "console stdout", w: os.Stdout}
 		if eventsOut != nil {
-			stdoutDest = io.MultiWriter(eventsOut, os.Stdout)
+			stdoutDest = io.MultiWriter(eventsOut, stdoutTracked)
 		} else {
-			stdoutDest = os.Stdout
+			stdoutDest = stdoutTracked
 		}
 		// Capture in both modes, not just the quiet one: terraform's stderr is
 		// the only place a partial query's diagnostics exist, and
@@ -361,7 +417,8 @@ func queryInternal(workDir, outputFile, eventsFile string, providerEnv map[strin
 		// were captured in exactly the mode that never printed them, and
 		// printed in the mode that never captured them — so what reached the
 		// operator was the string "exit status 1".
-		cmd.Stderr = io.MultiWriter(os.Stderr, &stderr)
+		stderrTracked = &trackedWriter{name: "console stderr", w: os.Stderr}
+		cmd.Stderr = io.MultiWriter(stderrTracked, &stderr)
 	} else {
 		if eventsOut != nil {
 			stdoutDest = eventsOut
@@ -383,7 +440,8 @@ func queryInternal(workDir, outputFile, eventsFile string, providerEnv map[strin
 		cmd.Stdout = stdoutDest
 	}
 
-	return classifyQueryResult(cmd.Run(), outputFile, stderr.String())
+	runErr := annotateWriteErrors(cmd.Run(), eventsTracked, stdoutTracked, stderrTracked)
+	return classifyQueryResult(runErr, outputFile, stderr.String())
 }
 
 // classifyQueryResult decides what a `terraform query` exit means. It is split
