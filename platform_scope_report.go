@@ -17,8 +17,8 @@ import (
 //
 // provider must be the *resolved* provider, not the raw -provider flag. Jamf
 // Platform is the default, but "not yet chosen" and "chosen as jamfplatform"
-// are different states: the interactive picker still offers Jamf Pro, Jamf
-// Protect and JSC. Applying these before the pick both populates the
+// are different states: the interactive picker still offers Jamf Pro and Jamf
+// Protect. Applying these before the pick both populates the
 // credentials — which silently skips the credential prompt, since the auth
 // method is derived from them — and would POST a Platform client secret to
 // whichever host the user then chose. So this is a no-op for every other

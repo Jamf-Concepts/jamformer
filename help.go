@@ -20,8 +20,8 @@ process listings.
 
   Environment Variables:
     JAMF_URL              Jamf instance URL
-    JAMF_USERNAME         Jamf Pro / JSC username (basic auth)
-    JAMF_PASSWORD         Jamf Pro / JSC password (basic auth)
+    JAMF_USERNAME         Jamf Pro username (basic auth)
+    JAMF_PASSWORD         Jamf Pro password (basic auth)
     JAMF_CLIENT_ID        API client ID (OAuth2)
     JAMF_CLIENT_SECRET    API client secret (OAuth2)
     JAMF_ENVIRONMENT_ID   Jamf Platform environment scope (preferred)
@@ -67,7 +67,7 @@ getting a single-instance project working, start there first.
 
   Supported providers:
     jamfplatform (default), jamfpro
-    Jamf Protect and JSC are not supported in multi-env mode.
+    Jamf Protect is not supported in multi-env mode.
 
   Usage:
     jamformer -multi-env "staging prod"
@@ -262,7 +262,7 @@ provider builds from interfering with registry provider resolution.
 
   Note:
     terraform init may fail with dev_overrides since the provider isn't
-    in the registry. The JSC pipeline handles this gracefully.
+    in the registry. jamformer tolerates that error in this mode.
 `,
 
 	"provider-version": `

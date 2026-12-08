@@ -52,7 +52,6 @@ const (
 	ProviderSourceJamfPro      = "deploymenttheory/jamfpro"
 	ProviderSourceJamfProtect  = "Jamf-Concepts/jamfprotect"
 	ProviderSourceJamfPlatform = "jamf/jamfplatform"
-	ProviderSourceJSC          = "Jamf-Concepts/jsctfprovider"
 )
 
 // FormatVersionConstraint returns the version line for a required_providers block.

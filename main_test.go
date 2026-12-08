@@ -35,7 +35,7 @@ func TestRenderBar(t *testing.T) {
 // to run before the interactive provider picker, so a shell exporting
 // JAMFPLATFORM_CLIENT_SECRET had it sent to whichever host was picked next.
 func TestApplyPlatformEnvFallbacksOnlyForPlatform(t *testing.T) {
-	for _, provider := range []string{"jamfpro", "jamfprotect", "jsc"} {
+	for _, provider := range []string{"jamfpro", "jamfprotect"} {
 		t.Run(provider, func(t *testing.T) {
 			t.Setenv("JAMFPLATFORM_CLIENT_ID", "platform-id")
 			t.Setenv("JAMFPLATFORM_CLIENT_SECRET", "platform-secret")
@@ -126,7 +126,7 @@ func TestUnknownFilterKeyErrorNamesGARemoval(t *testing.T) {
 func TestUnknownFilterKeyErrorRetirementIsPerProvider(t *testing.T) {
 	nameMap := map[string]string{"api_roles": "api_roles", "policies": "policies"}
 
-	for _, provider := range []string{"jamfpro", "jamfprotect", "jsc"} {
+	for _, provider := range []string{"jamfpro", "jamfprotect"} {
 		err := unknownFilterKeyError(provider, "api_role", nameMap)
 		if err == nil {
 			t.Fatalf("unknownFilterKeyError(%q, api_role) = nil, want an error", provider)

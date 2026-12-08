@@ -273,9 +273,6 @@ func printCredits() {
 		{"", whiteC, 200 * time.Millisecond},
 		{"Jamf Platform Provider", rgb{71, 76, 230}, 200 * time.Millisecond},
 		{"Jamf Concepts", grayC, 300 * time.Millisecond},
-		{"", whiteC, 200 * time.Millisecond},
-		{"JSC Provider", goldC, 200 * time.Millisecond},
-		{"Jamf Concepts", grayC, 400 * time.Millisecond},
 		{"", whiteC, 500 * time.Millisecond},
 
 		{"─── Built with ───", grayC, 300 * time.Millisecond},
