@@ -33,6 +33,9 @@ type PipelineOptions struct {
 	SelectedResources    map[string]bool
 	SkipReferences       bool
 	SkipPackageDownloads bool
+	// EventsLabel suffixes the -query-events/-query-diagnostics file names so
+	// each environment of a multi-env run keeps its own. Empty for single-env.
+	EventsLabel string
 	SplitByCategory      bool
 	ProviderVersion      string
 	Quiet                bool
@@ -297,6 +300,11 @@ func RunDiscoveryAndGenerate(opts *PipelineOptions) (*IntermediateResult, error)
 	}
 	queryErr := terraform.QueryWithEvents(opts.OutputDir, generatedFile, eventsFile, platformEnv)
 	terraform.QueryProgressFunc = nil
+	// Before queryErr is acted on: a failed or partial query is when the
+	// exported events matter most.
+	if expErr := terraform.ExportQueryEvents(eventsFile, opts.EventsLabel); expErr != nil && !opts.Quiet {
+		fmt.Printf("  Warning: could not write query events: %v\n", expErr)
+	}
 	if queryErr != nil {
 		// A partial query still produced usable configuration; the resources
 		// its plan phase rejected are repaired during post-processing (and,

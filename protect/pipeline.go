@@ -96,7 +96,13 @@ func RunPipeline(opts *PipelineOptions) (*postprocess.FixResult, error) {
 		"JAMFPROTECT_CLIENT_ID":     opts.ClientID,
 		"JAMFPROTECT_CLIENT_SECRET": opts.ClientSecret,
 	}
-	if err := terraform.QueryWithEvents(opts.OutputDir, generatedFile, eventsFile, protectEnv); err != nil {
+	queryErr := terraform.QueryWithEvents(opts.OutputDir, generatedFile, eventsFile, protectEnv)
+	// Before queryErr is acted on: a failed query is when the exported events
+	// matter most.
+	if expErr := terraform.ExportQueryEvents(eventsFile, ""); expErr != nil && !opts.Quiet {
+		fmt.Printf("  Warning: could not write query events: %v\n", expErr)
+	}
+	if err := queryErr; err != nil {
 		return nil, fmt.Errorf("terraform query: %w", err)
 	}
 
