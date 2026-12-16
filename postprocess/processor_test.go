@@ -1482,3 +1482,33 @@ func TestMissingCloudIdPBlock(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveJamfProPackageSource(t *testing.T) {
+	opts := ProcessOptions{
+		PackageInfo:  map[string]string{"Meta": "meta.pkg", "Down": "down.pkg"},
+		PackageFiles: map[string]string{"down.pkg": "support_files/packages/down.pkg"},
+	}
+	run := func(name string) string {
+		f := parseHCL(t, `
+resource "jamfpro_package" "t" {
+  package_name        = "`+name+`"
+  package_file_source = null
+}
+`)
+		resolveJamfProPackageSource(blockBody(t, f), &opts)
+		return string(f.Bytes())
+	}
+
+	meta := run("Meta")
+	if strings.Contains(meta, "package_file_source") || strings.Contains(meta, "TODO") {
+		t.Errorf("metadata-only package must not emit package_file_source:\n%s", meta)
+	}
+	if !strings.Contains(meta, `filename`) || !strings.Contains(meta, `"meta.pkg"`) {
+		t.Errorf("expected filename = meta.pkg:\n%s", meta)
+	}
+
+	down := run("Down")
+	if !strings.Contains(down, `${path.module}/support_files/packages/down.pkg`) || strings.Contains(down, "filename") {
+		t.Errorf("downloaded package should use package_file_source only:\n%s", down)
+	}
+}
