@@ -440,32 +440,7 @@ func Process(outputDir, generatedFile string, reg *registry.Registry, opts *Proc
 		}
 
 		if isJamfPro && resourceType == "jamfpro_package" {
-			// Set package_file_source — required attribute that the provider's
-			// Read doesn't return during generate-config-out
-			if attr := block.Body().GetAttribute("package_file_source"); attr == nil || isNullValue(attr) {
-				resolved := false
-
-				// Look up filename from package_name via discovery info
-				if nameAttr := block.Body().GetAttribute("package_name"); nameAttr != nil {
-					pkgName := ExtractStringValue(nameAttr)
-					if filename, ok := opts.PackageInfo[pkgName]; ok {
-						if relPath, ok := opts.PackageFiles[filename]; ok {
-							fileRef := fmt.Sprintf(`"${path.module}/%s"`, relPath)
-							block.Body().SetAttributeRaw("package_file_source", hclwrite.Tokens{
-								{Type: hclsyntax.TokenIdent, Bytes: []byte(fileRef)},
-							})
-							resolved = true
-						} else {
-							block.Body().SetAttributeValue("package_file_source", cty.StringVal("# TODO: set path to "+filename))
-							resolved = true
-						}
-					}
-				}
-
-				if !resolved {
-					block.Body().SetAttributeValue("package_file_source", cty.StringVal("# TODO: set package file path"))
-				}
-			}
+			resolveJamfProPackageSource(block.Body(), opts)
 		}
 
 		if resourceType == "jamfplatform_pro_package" && len(opts.PlatformPackageFiles) > 0 {
@@ -856,4 +831,30 @@ func appendTokenVars(outputDir string, vars []TokenVar) {
 			fmt.Printf("  Warning: could not write token variables to %s: %v\n", varFile, err)
 		}
 	}
+}
+
+// resolveJamfProPackageSource handles a jamfpro_package whose package_file_source
+// the provider's Read did not return. A downloaded file becomes a
+// package_file_source path; otherwise the package is emitted metadata-only
+// (filename set, no package_file_source), which the provider imports with no
+// diff and never uploads.
+func resolveJamfProPackageSource(body *hclwrite.Body, opts *ProcessOptions) {
+	if attr := body.GetAttribute("package_file_source"); attr != nil && !isNullValue(attr) {
+		return
+	}
+	filename := ""
+	if nameAttr := body.GetAttribute("package_name"); nameAttr != nil {
+		filename = opts.PackageInfo[ExtractStringValue(nameAttr)]
+	}
+	if filename == "" {
+		return
+	}
+	if relPath, ok := opts.PackageFiles[filename]; ok {
+		body.SetAttributeRaw("package_file_source", hclwrite.Tokens{
+			{Type: hclsyntax.TokenIdent, Bytes: []byte(fmt.Sprintf(`"${path.module}/%s"`, relPath))},
+		})
+		return
+	}
+	body.RemoveAttribute("package_file_source")
+	body.SetAttributeValue("filename", cty.StringVal(filename))
 }
