@@ -257,6 +257,12 @@ Handled automatically: when the provider refuses to read a specific resource, th
 
 The most common root cause is a missing read privilege. If only some resources of a type are dropped, the usual culprit is a provider bug with a specific attribute — file an issue (see Support below) with the `-verbose` output and the resource address.
 
+### "Incomplete export: these resource types could not be listed" (Platform)
+
+The API returned an error, or did not answer in time, while listing the types named. The export carries on with everything else, so some or all of their resources are missing from the output. The summary quotes the error for each one.
+
+Timeouts and 5xx errors come from the server side and are often temporary, so re-run first. If one type keeps failing, export the rest with `-exclude-resources`, and raise the error with Jamf Support.
+
 ### Token refresh errors / short-lived OAuth2 tokens
 
 jamformer probes `/api/oauth/token` at startup to determine your integration's `expires_in`, then writes `token_refresh_buffer_period_seconds` into the generated `provider.tf`. If you rotate the API integration after generation and the new token lifetime differs, update that value manually (roughly half the new `expires_in`).
