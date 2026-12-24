@@ -1283,6 +1283,8 @@ func main() {
 	}
 	fmt.Printf("  %sOutput:%s %s\n", uDim, uReset, absOutput)
 
+	reportListFailures(os.Stdout, terraform.ListFailures)
+
 	// Show validation fix summary
 	if fixResult != nil && (fixResult.Fixed > 0 || len(fixResult.RequiredVars) > 0) {
 		if fixResult.Fixed > 0 {

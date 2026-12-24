@@ -102,8 +102,9 @@ func RunPipeline(opts *PipelineOptions) (*postprocess.FixResult, error) {
 	if expErr := terraform.ExportQueryEvents(eventsFile, ""); expErr != nil && !opts.Quiet {
 		fmt.Printf("  Warning: could not write query events: %v\n", expErr)
 	}
-	if err := queryErr; err != nil {
-		return nil, fmt.Errorf("terraform query: %w", err)
+	if queryErr != nil {
+		listFailures, _, _ := terraform.RecordListFailures(eventsFile, "")
+		return nil, fmt.Errorf("terraform query: %w", terraform.WithListFailures(queryErr, listFailures))
 	}
 
 	// terraform query never creates generatedFile when every selected list

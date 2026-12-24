@@ -305,25 +305,40 @@ func RunDiscoveryAndGenerate(opts *PipelineOptions) (*IntermediateResult, error)
 	if expErr := terraform.ExportQueryEvents(eventsFile, opts.EventsLabel); expErr != nil && !opts.Quiet {
 		fmt.Printf("  Warning: could not write query events: %v\n", expErr)
 	}
+	listFailures, otherErrors, evErr := terraform.RecordListFailures(eventsFile, opts.EventsLabel)
+	if evErr != nil && !opts.Quiet {
+		fmt.Printf("  Warning: could not check for resource types that failed to list: %v\n", evErr)
+	}
 	if queryErr != nil {
 		// A partial query still produced usable configuration; the resources
 		// its plan phase rejected are repaired during post-processing (and,
 		// for the App Installer case below, before it). Anything else is fatal.
 		var partial *terraform.PartialQueryError
 		if !errors.As(queryErr, &partial) {
-			return nil, fmt.Errorf("terraform query: %w", queryErr)
+			return nil, fmt.Errorf("terraform query: %w", terraform.WithListFailures(queryErr, listFailures))
+		}
+		// A type that failed to list is not something post-processing can
+		// repair: its resources are absent. The end-of-run summary carries the
+		// errors, so only the name is printed here.
+		for _, f := range listFailures {
+			logStep("  Could not list %s; its resources will be missing from the export", f.ResourceType)
 		}
 		// Printed regardless of Quiet: this is terraform reporting that it
 		// refused part of the config the export just generated. Post-processing
 		// repairs the cases it knows about, but it has no strategy for every
 		// one, and a run that swallowed this would end with a success summary
 		// over an incomplete export.
-		fmt.Println("  Some resources did not plan as generated; repairing during post-processing")
-		// Under -verbose the child's stderr was already streamed live, so
-		// printing the captured copy here would show the same block twice. The
-		// invariant is that the diagnostics appear exactly once, in every mode.
-		if !opts.Verbose {
-			fmt.Println(partial.Diagnostics)
+		//
+		// Skipped when list failures account for the non-zero exit, since then
+		// nothing needs repairing.
+		if len(listFailures) == 0 || otherErrors {
+			fmt.Println("  Some resources did not plan as generated; repairing during post-processing")
+			// Under -verbose the child's stderr was already streamed live, so
+			// printing the captured copy here would show the same block twice. The
+			// invariant is that the diagnostics appear exactly once, in every mode.
+			if !opts.Verbose {
+				fmt.Println(partial.Diagnostics)
+			}
 		}
 	}
 
